@@ -113,7 +113,7 @@ export default function DoctorPanel() {
                         {appt.patientId?.phone}
                       </div>
                     </td>
-                    <td>{appt.date}</td>
+                    <td>{String(appt.date).slice(0, 10)}</td>
                     <td>{appt.timeSlot}</td>
                     <td style={{ textTransform: 'capitalize' }}>{appt.visitType}</td>
                     <td><StatusBadge status={appt.status} /></td>

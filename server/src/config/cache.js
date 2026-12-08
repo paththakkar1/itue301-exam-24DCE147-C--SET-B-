@@ -31,6 +31,8 @@ export function invalidateDoctorListCache() {
  */
 export function invalidateSlotCache(doctorId, date) {
   if (doctorId && date) {
-    clinicCache.del(CACHE_KEYS.DOCTOR_SLOTS(String(doctorId), date));
+    const isoDay =
+      date instanceof Date ? date.toISOString().slice(0, 10) : String(date).slice(0, 10);
+    clinicCache.del(CACHE_KEYS.DOCTOR_SLOTS(String(doctorId), isoDay));
   }
 }

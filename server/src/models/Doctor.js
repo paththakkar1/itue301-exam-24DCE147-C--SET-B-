@@ -15,7 +15,8 @@ const doctorSchema = new mongoose.Schema(
     consultationFee: {
       type: Number,
       required: true,
-      min: 0,
+      min: 100,
+      max: 5000,
     },
     isAvailable: {
       type: Boolean,

@@ -25,6 +25,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      match: [/^\d{10}$/, 'Phone number must be a valid 10-digit number'],
     },
     role: {
       type: String,

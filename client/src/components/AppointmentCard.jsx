@@ -8,8 +8,9 @@ const STATUS_COLOR_MAP = {
 
 function formatDateDDMMYYYY(dateStr) {
   if (!dateStr) return '';
-  const parts = String(dateStr).split('-');
-  if (parts.length !== 3) return dateStr;
+  const isoDay = String(dateStr).slice(0, 10);
+  const parts = isoDay.split('-');
+  if (parts.length !== 3) return String(dateStr);
   const [year, month, day] = parts;
   return `${day}/${month}/${year}`;
 }

@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { Doctor } from '../models/Doctor.js';
 import { Appointment } from '../models/Appointment.js';
-import { authenticate, authorize } from '../middleware/auth.js';
+import { authGuard } from '../middleware/authGuard.js';
+import { authorize } from '../middleware/authorize.js';
 import { CACHE_KEYS, clinicCache } from '../config/cache.js';
 import { clinicEvents } from '../events/clinicEvents.js';
-import { ALLOWED_TIME_SLOTS } from '../utils/constants.js';
+import { ALLOWED_TIME_SLOTS, toMidnightUTC } from '../utils/constants.js';
 
 const router = Router();
 
@@ -60,7 +61,7 @@ router.get('/:id/slots', async (req, res, next) => {
       cacheStatus = 'MISS';
       const activeAppointments = await Appointment.find({
         doctorId: id,
-        date,
+        date: toMidnightUTC(date),
         status: { $ne: 'cancelled' },
       })
         .select('timeSlot')
@@ -88,7 +89,7 @@ router.get('/:id/slots', async (req, res, next) => {
   }
 });
 
-router.post('/', authenticate, authorize('admin'), async (req, res, next) => {
+router.post('/', authGuard, authorize('admin'), async (req, res, next) => {
   try {
     const { name, specialization, consultationFee, isAvailable = true, userId = null } = req.body;
     if (!name || !specialization || consultationFee === undefined) {
@@ -112,7 +113,7 @@ router.post('/', authenticate, authorize('admin'), async (req, res, next) => {
   }
 });
 
-router.patch('/:id', authenticate, authorize('admin'), async (req, res, next) => {
+router.patch('/:id', authGuard, authorize('doctor', 'admin'), async (req, res, next) => {
   try {
     const allowedFields = ['name', 'specialization', 'consultationFee', 'isAvailable', 'userId'];
     const updates = {};

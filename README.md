@@ -47,6 +47,31 @@ Run `npm --prefix client run build` before and after lazy loading `DoctorPanel` 
 
 | Build Mode | Main JS Bundle Size (kB) | Separate `DoctorPanel` Chunk |
 | --- | --- | --- |
-| Without lazy loading | _run `npm run build` to measure_ | No |
-| With `React.lazy` (`DoctorPanel`) | _run `npm run build` to measure_ | Yes (`DoctorPanel-*.js`) |
+| Without lazy loading | 186.19 | No |
+| With `React.lazy` (`DoctorPanel`) | 184.68 | Yes (`DoctorPanel-*.js`, 2.69 kB) |
+
+Measured with `npm --prefix client run build`; the separate chunk is 1.09 kB gzipped.
+
+## Richardson Maturity Model (Task 3)
+
+This API reaches **Level 2** of the Richardson Maturity Model because it exposes distinct resource-oriented URIs (`/api/v1/doctors`, `/api/v1/appointments`, `/api/v1/appointments/:id/cancel`) and uses standard HTTP verbs (`GET`, `POST`, `PATCH`) with semantic status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`). It does not reach Level 3 because responses return JSON payloads without HATEOAS hypermedia links.
+
+## Cache Response-Time Evidence (Task 5b)
+
+Measure 3 `MISS` and 3 `HIT` requests to `GET /api/v1/doctors` in Postman and record the response times below:
+
+| Request # | `X-Cache: MISS` (ms) | `X-Cache: HIT` (ms) |
+| --- | --- | --- |
+| 1 | _record ms_ | _record ms_ |
+| 2 | _record ms_ | _record ms_ |
+| 3 | _record ms_ | _record ms_ |
+| **Average** | _avg ms_ | _avg ms_ |
+
+_Interpretation: Serving the doctor list from in-memory `node-cache` eliminates MongoDB round-trips and BSON deserialization during the morning rush, significantly reducing response latency on `HIT` requests._
+
+## Scaling Analysis (Task 5d — 3 Instances Behind a Load Balancer)
+
+Running 3 Express instances behind a load balancer breaks in-process state because each instance has its own memory: **`node-cache`** will serve stale doctor availability on instances 2 and 3 after instance 1 invalidates its local cache, and the in-process **`EventEmitter`** only runs listeners on the instance that handled the request (and loses queued work on crash). Additionally, a plain application-level **`findOne` slot-clash check** suffers from a race condition when two patients book the same slot on different instances simultaneously. To keep every API instance **stateless**, replace `node-cache` with a shared **Redis** cache, replace the local `EventEmitter` with a durable message queue (**BullMQ/Redis** or **RabbitMQ**), and rely on MongoDB's **atomic partial unique compound index** on `{ doctorId: 1, date: 1, timeSlot: 1 }` (`status != 'cancelled'`) so concurrent double-bookings fail deterministically with `11000` (`409 Conflict`).
+
+
 

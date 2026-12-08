@@ -76,28 +76,29 @@ async function seed() {
       name: 'Dr. Priya Nair',
       specialization: 'Pediatrics',
       consultationFee: 450,
-      isAvailable: true,
+      isAvailable: false,
       userId: doctorUsers[2]._id,
     },
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayMidnightUTC = new Date(`${todayStr}T00:00:00.000Z`);
   await Appointment.create([
     {
-      appointmentNo: `MS-${today.replaceAll('-', '')}-1001`,
+      appointmentNo: `MS-${todayStr.replaceAll('-', '')}-1001`,
       patientId: patient._id,
       doctorId: doctors[0]._id,
-      date: today,
+      date: todayMidnightUTC,
       timeSlot: '09:30',
       visitType: 'video',
       fee: calculateFee(doctors[0].consultationFee, 'video'),
       status: 'booked',
     },
     {
-      appointmentNo: `MS-${today.replaceAll('-', '')}-1002`,
+      appointmentNo: `MS-${todayStr.replaceAll('-', '')}-1002`,
       patientId: patient._id,
       doctorId: doctors[1]._id,
-      date: today,
+      date: todayMidnightUTC,
       timeSlot: '10:30',
       visitType: 'in-person',
       fee: calculateFee(doctors[1].consultationFee, 'in-person'),

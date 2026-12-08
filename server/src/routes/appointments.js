@@ -2,112 +2,111 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';
-import { authenticate, authorize } from '../middleware/auth.js';
+import { User } from '../models/User.js';
+import { authGuard } from '../middleware/authGuard.js';
+import { authorize } from '../middleware/authorize.js';
+import { validateAppointment } from '../middleware/validateAppointment.js';
 import { clinicEvents, getRecentClinicEvents } from '../events/clinicEvents.js';
+import appointmentEvents from '../events/appointmentEvents.js';
 import {
-  ALLOWED_TIME_SLOTS,
-  VALID_STATUS_TRANSITIONS,
-  VISIT_TYPES,
+  FORWARD_STATUS_TRANSITIONS,
   calculateFee,
+  toMidnightUTC,
 } from '../utils/constants.js';
 
 const router = Router();
 
-function generateAppointmentNo(date) {
-  const compactDate = date.replaceAll('-', '');
-  const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
-  return `MS-${compactDate}-${suffix}`;
+function generateAppointmentNo() {
+  const randomDigits = crypto.randomInt(1000, 9999);
+  return `MS${Date.now()}${randomDigits}`;
 }
 
-async function resolveDoctorForUser(user) {
-  let doctor = await Doctor.findOne({ userId: user._id }).lean();
+async function resolveDoctorForUser(userId) {
+  let doctor = await Doctor.findOne({ userId }).lean();
   if (!doctor) {
-    doctor = await Doctor.findOne({ name: user.name }).lean();
+    const user = await User.findById(userId).select('name').lean();
+    if (user) {
+      doctor = await Doctor.findOne({ name: user.name }).lean();
+    }
   }
   return doctor;
 }
 
-router.post('/', authenticate, authorize('patient', 'admin'), async (req, res, next) => {
-  try {
-    const { doctorId, date, timeSlot, visitType, patientId } = req.body;
+router.post(
+  '/',
+  authGuard,
+  authorize('patient', 'admin'),
+  validateAppointment,
+  async (req, res, next) => {
+    try {
+      const { doctorId, date, timeSlot, visitType, patientId } = req.body;
+      const appointmentDate = toMidnightUTC(date);
 
-    if (!doctorId || !date || !timeSlot || !visitType) {
-      return res.status(400).json({
-        message: 'doctorId, date, timeSlot, and visitType are required',
+      const doctor = await Doctor.findById(doctorId).lean();
+      if (!doctor || !doctor.isAvailable) {
+        return res.status(400).json({
+          success: false,
+          message: !doctor
+            ? 'Selected doctor does not exist'
+            : 'Selected doctor is currently unavailable',
+        });
+      }
+
+      const existingActive = await Appointment.findOne({
+        doctorId,
+        date: appointmentDate,
+        timeSlot,
+        status: { $ne: 'cancelled' },
+      }).lean();
+
+      if (existingActive) {
+        return res.status(409).json({
+          success: false,
+          message: `Slot ${timeSlot} on ${date} is already booked for ${doctor.name}`,
+        });
+      }
+
+      const targetPatientId =
+        req.user.role === 'admin' && patientId ? patientId : req.user.id;
+      const fee = calculateFee(doctor.consultationFee, visitType);
+
+      const appointment = await Appointment.create({
+        appointmentNo: generateAppointmentNo(),
+        patientId: targetPatientId,
+        doctorId,
+        date: appointmentDate,
+        timeSlot,
+        visitType,
+        fee,
+        status: 'booked',
       });
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({ message: 'date must be in YYYY-MM-DD format' });
-    }
-    if (!ALLOWED_TIME_SLOTS.includes(timeSlot)) {
-      return res.status(400).json({
-        message: `timeSlot must be one of: ${ALLOWED_TIME_SLOTS.join(', ')}`,
+
+      clinicEvents.emit('appointment:booked', appointment);
+      setImmediate(() => {
+        appointmentEvents.emit('appointment-booked', {
+          appointmentNo: appointment.appointmentNo,
+          doctorName: doctor.name,
+          date,
+          timeSlot,
+        });
       });
+
+      const populated = await Appointment.findById(appointment._id)
+        .populate('doctorId', 'name specialization')
+        .populate('patientId', 'name email phone')
+        .lean();
+
+      return res.status(201).json({ appointment: populated });
+    } catch (err) {
+      return next(err);
     }
-    if (!VISIT_TYPES.includes(visitType)) {
-      return res.status(400).json({
-        message: `visitType must be one of: ${VISIT_TYPES.join(', ')}`,
-      });
-    }
-
-    const doctor = await Doctor.findById(doctorId).lean();
-    if (!doctor) {
-      return res.status(404).json({ message: 'Doctor not found' });
-    }
-    if (!doctor.isAvailable) {
-      return res.status(400).json({ message: 'Selected doctor is currently unavailable' });
-    }
-
-    const existingActive = await Appointment.findOne({
-      doctorId,
-      date,
-      timeSlot,
-      status: { $ne: 'cancelled' },
-    }).lean();
-
-    if (existingActive) {
-      return res.status(409).json({
-        message: `Slot ${timeSlot} on ${date} is already booked for ${doctor.name}`,
-      });
-    }
-
-    const targetPatientId =
-      req.user.role === 'admin' && patientId ? patientId : req.user._id;
-    const fee = calculateFee(doctor.consultationFee, visitType);
-
-    const appointment = await Appointment.create({
-      appointmentNo: generateAppointmentNo(date),
-      patientId: targetPatientId,
-      doctorId,
-      date,
-      timeSlot,
-      visitType,
-      fee,
-      status: 'booked',
-    });
-
-    clinicEvents.emit('appointment:booked', appointment);
-
-    const populated = await Appointment.findById(appointment._id)
-      .populate('doctorId', 'name specialization consultationFee')
-      .populate('patientId', 'name email phone')
-      .lean();
-
-    return res.status(201).json({ appointment: populated });
-  } catch (err) {
-    if (err?.code === 11000) {
-      return res.status(409).json({
-        message: 'This doctor and time slot was just booked by another patient',
-      });
-    }
-    return next(err);
   }
-});
+);
 
-router.get('/my', authenticate, authorize('patient'), async (req, res, next) => {
+router.get('/my', authGuard, authorize('patient'), async (req, res, next) => {
   try {
-    const appointments = await Appointment.find({ patientId: req.user._id })
-      .populate('doctorId', 'name specialization consultationFee isAvailable')
+    const appointments = await Appointment.find({ patientId: req.user.id })
+      .populate('doctorId', 'name specialization')
       .sort({ date: -1, timeSlot: 1 })
       .lean();
 
@@ -117,23 +116,24 @@ router.get('/my', authenticate, authorize('patient'), async (req, res, next) => 
   }
 });
 
-router.get('/doctor', authenticate, authorize('doctor'), async (req, res, next) => {
+router.get('/doctor', authGuard, authorize('doctor'), async (req, res, next) => {
   try {
-    const doctor = await resolveDoctorForUser(req.user);
+    const doctor = await resolveDoctorForUser(req.user.id);
     if (!doctor) {
       return res.status(404).json({
+        success: false,
         message: 'No Doctor profile is linked to this account',
       });
     }
 
     const filter = { doctorId: doctor._id };
     if (req.query.date) {
-      filter.date = req.query.date;
+      filter.date = toMidnightUTC(req.query.date);
     }
 
     const appointments = await Appointment.find(filter)
       .populate('patientId', 'name email phone')
-      .populate('doctorId', 'name specialization consultationFee')
+      .populate('doctorId', 'name specialization')
       .sort({ date: 1, timeSlot: 1 })
       .lean();
 
@@ -143,16 +143,16 @@ router.get('/doctor', authenticate, authorize('doctor'), async (req, res, next) 
   }
 });
 
-router.get('/', authenticate, authorize('admin'), async (req, res, next) => {
+router.get('/', authGuard, authorize('admin'), async (req, res, next) => {
   try {
     const filter = {};
-    if (req.query.date) filter.date = req.query.date;
+    if (req.query.date) filter.date = toMidnightUTC(req.query.date);
     if (req.query.status) filter.status = req.query.status;
     if (req.query.doctorId) filter.doctorId = req.query.doctorId;
 
     const appointments = await Appointment.find(filter)
       .populate('patientId', 'name email phone')
-      .populate('doctorId', 'name specialization consultationFee')
+      .populate('doctorId', 'name specialization')
       .sort({ date: -1, timeSlot: 1 })
       .lean();
 
@@ -162,69 +162,104 @@ router.get('/', authenticate, authorize('admin'), async (req, res, next) => {
   }
 });
 
-router.get('/events', authenticate, authorize('admin'), (req, res) => {
+router.get('/events', authGuard, authorize('admin'), (req, res) => {
   return res.json({ events: getRecentClinicEvents() });
 });
 
-async function handleStatusTransition(req, res, next, newStatus) {
-  try {
-    if (!newStatus) {
-      return res.status(400).json({ message: 'status is required' });
-    }
+async function commitStatusChange(appointment, newStatus) {
+  const previousStatus = appointment.status;
+  appointment.status = newStatus;
+  await appointment.save();
 
+  clinicEvents.emit('appointment:statusChanged', {
+    appointment,
+    previousStatus,
+    newStatus,
+  });
+
+  return Appointment.findById(appointment._id)
+    .populate('doctorId', 'name specialization')
+    .populate('patientId', 'name email phone')
+    .lean();
+}
+
+router.patch('/:id/cancel', authGuard, async (req, res, next) => {
+  try {
     const appointment = await Appointment.findById(req.params.id);
     if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-
-    if (req.user.role === 'patient') {
-      if (String(appointment.patientId) !== String(req.user._id)) {
-        return res.status(403).json({ message: 'You can only update your own appointments' });
-      }
-      if (newStatus !== 'cancelled') {
-        return res.status(403).json({ message: 'Patients can only cancel appointments' });
-      }
-    } else if (req.user.role === 'doctor') {
-      const doctor = await resolveDoctorForUser(req.user);
-      if (!doctor || String(appointment.doctorId) !== String(doctor._id)) {
-        return res.status(403).json({ message: 'You can only update your own patients' });
-      }
-    }
-
-    const allowedNext = VALID_STATUS_TRANSITIONS[appointment.status] || [];
-    if (!allowedNext.includes(newStatus)) {
-      return res.status(400).json({
-        message: `Cannot transition from '${appointment.status}' to '${newStatus}'`,
+      return res.status(404).json({
+        success: false,
+        message: 'Appointment not found',
       });
     }
 
-    const previousStatus = appointment.status;
-    appointment.status = newStatus;
-    await appointment.save();
+    if (String(appointment.patientId) !== String(req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: only the appointment owner can cancel',
+      });
+    }
 
-    clinicEvents.emit('appointment:statusChanged', {
-      appointment,
-      previousStatus,
-      newStatus,
-    });
+    if (appointment.status !== 'booked') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot cancel appointment in '${appointment.status}' status; only 'booked' appointments can be cancelled`,
+      });
+    }
 
-    const populated = await Appointment.findById(appointment._id)
-      .populate('doctorId', 'name specialization consultationFee')
-      .populate('patientId', 'name email phone')
-      .lean();
-
+    const populated = await commitStatusChange(appointment, 'cancelled');
     return res.json({ appointment: populated });
   } catch (err) {
     return next(err);
   }
-}
+});
 
-router.patch('/:id/cancel', authenticate, (req, res, next) =>
-  handleStatusTransition(req, res, next, 'cancelled')
-);
+router.patch(
+  '/:id/status',
+  authGuard,
+  authorize('doctor', 'admin'),
+  async (req, res, next) => {
+    try {
+      const { status: newStatus } = req.body;
+      if (!newStatus) {
+        return res.status(400).json({
+          success: false,
+          message: 'status is required',
+        });
+      }
 
-router.patch('/:id/status', authenticate, (req, res, next) =>
-  handleStatusTransition(req, res, next, req.body.status)
+      const appointment = await Appointment.findById(req.params.id);
+      if (!appointment) {
+        return res.status(404).json({
+          success: false,
+          message: 'Appointment not found',
+        });
+      }
+
+      if (req.user.role === 'doctor') {
+        const doctor = await resolveDoctorForUser(req.user.id);
+        if (!doctor || String(appointment.doctorId) !== String(doctor._id)) {
+          return res.status(403).json({
+            success: false,
+            message: 'You can only update your own patients',
+          });
+        }
+      }
+
+      const expectedNext = FORWARD_STATUS_TRANSITIONS[appointment.status];
+      if (!expectedNext || expectedNext !== newStatus) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid status transition from '${appointment.status}' to '${newStatus}'`,
+        });
+      }
+
+      const populated = await commitStatusChange(appointment, newStatus);
+      return res.json({ appointment: populated });
+    } catch (err) {
+      return next(err);
+    }
+  }
 );
 
 export default router;

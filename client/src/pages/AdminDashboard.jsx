@@ -181,7 +181,7 @@ export default function AdminDashboard() {
                   <td><strong>{appt.appointmentNo}</strong></td>
                   <td>{appt.patientId?.name}</td>
                   <td>{appt.doctorId?.name}</td>
-                  <td>{appt.date} · {appt.timeSlot}</td>
+                  <td>{String(appt.date).slice(0, 10)} · {appt.timeSlot}</td>
                   <td style={{ textTransform: 'capitalize' }}>{appt.visitType}</td>
                   <td>₹{appt.fee}</td>
                   <td><StatusBadge status={appt.status} /></td>

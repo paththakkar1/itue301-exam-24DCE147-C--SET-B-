@@ -132,7 +132,7 @@ export default function MyAppointmentsPage() {
 
       {loading ? (
         <p className="muted">Loading your appointments...</p>
-      ) : filteredAppointments.length === 0 ? (
+      ) : error && appointments.length === 0 ? null : filteredAppointments.length === 0 ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
             {appointments.length === 0

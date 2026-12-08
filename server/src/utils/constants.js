@@ -22,15 +22,26 @@ export const APPOINTMENT_STATUSES = [
 ];
 
 /**
- * Valid status transitions for moving a patient through a clinic visit.
+ * Forward-only visit progression for doctors.
  */
-export const VALID_STATUS_TRANSITIONS = {
-  booked: ['checked-in', 'cancelled'],
-  'checked-in': ['in-consultation', 'cancelled'],
-  'in-consultation': ['completed'],
-  completed: [],
-  cancelled: [],
+export const FORWARD_STATUS_TRANSITIONS = {
+  booked: 'checked-in',
+  'checked-in': 'in-consultation',
+  'in-consultation': 'completed',
 };
+
+/**
+ * Normalize YYYY-MM-DD string or Date to midnight UTC Date.
+ * @param {string | Date} dateInput
+ * @returns {Date}
+ */
+export function toMidnightUTC(dateInput) {
+  const isoDay =
+    dateInput instanceof Date
+      ? dateInput.toISOString().slice(0, 10)
+      : String(dateInput).slice(0, 10);
+  return new Date(`${isoDay}T00:00:00.000Z`);
+}
 
 /**
  * Calculate appointment fee based on doctor's consultationFee and visitType.

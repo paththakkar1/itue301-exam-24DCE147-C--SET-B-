@@ -24,9 +24,8 @@ const appointmentSchema = new mongoose.Schema(
       required: true,
     },
     date: {
-      type: String,
+      type: Date,
       required: true,
-      match: /^\d{4}-\d{2}-\d{2}$/,
     },
     timeSlot: {
       type: String,
@@ -35,8 +34,8 @@ const appointmentSchema = new mongoose.Schema(
     },
     visitType: {
       type: String,
-      required: true,
       enum: VISIT_TYPES,
+      default: 'in-person',
     },
     fee: {
       type: Number,
@@ -45,7 +44,6 @@ const appointmentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      required: true,
       enum: APPOINTMENT_STATUSES,
       default: 'booked',
     },
@@ -56,7 +54,7 @@ const appointmentSchema = new mongoose.Schema(
   }
 );
 
-// Enforce at the database level that two active appointments cannot share doctor + date + timeSlot
+// Enforce that two non-cancelled appointments cannot share doctor + date + timeSlot
 appointmentSchema.index(
   { doctorId: 1, date: 1, timeSlot: 1 },
   {
@@ -66,6 +64,5 @@ appointmentSchema.index(
 );
 
 appointmentSchema.index({ patientId: 1, date: -1 });
-appointmentSchema.index({ doctorId: 1, date: 1, status: 1 });
 
 export const Appointment = mongoose.model('Appointment', appointmentSchema, 'Appointment');
