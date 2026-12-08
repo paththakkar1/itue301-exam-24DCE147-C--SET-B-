@@ -1,0 +1,95 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "install-medi-slot",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"install:all"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "medislot-client",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev:client"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "medislot-server",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev:server"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "clear-medislot-data",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"--input-type=module",
+				"-e",
+				"import mongoose from './server/node_modules/mongoose/index.js'; await mongoose.connect('mongodb://127.0.0.1:27017/medislot'); const db=mongoose.connection.db; for (const name of ['appointments','doctors','users']) await db.collection(name).deleteMany({}); console.log('Cleared MediSlot users, doctors, and appointments.'); await mongoose.disconnect();"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "clear-medislot-data-now",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"server",
+				"exec",
+				"--",
+				"node",
+				".clear-data.mjs"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "clear-medislot-data-direct",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"server/.clear-data.mjs"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "show-medislot-data",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"server/.show-data.mjs"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "dump-medislot-details",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"server/.dump-data.mjs"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}
