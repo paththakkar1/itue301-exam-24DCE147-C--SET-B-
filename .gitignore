@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Build outputs
+dist/
+build/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local-only test credentials
+TEST_CREDENTIALS.md
+D25DCE164_SetB_Screenshot_Guide.docx
+MEDISLOT_API_TESTING_GUIDE.md
+MEDISLOT_COMPLETE_WORKFLOW.md
