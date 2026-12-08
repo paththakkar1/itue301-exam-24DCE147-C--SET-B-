@@ -90,6 +90,78 @@
 			],
 			"isBackground": false,
 			"problemMatcher": []
+		},
+		{
+			"label": "medislot-client-restart",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev:client"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "medislot-server-restart",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev:server"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "verify-medislot-running",
+			"type": "shell",
+			"command": "curl",
+			"args": [
+				"-s",
+				"-o",
+				"NUL",
+				"-w",
+				"API_status=%{http_code}",
+				"http://localhost:5000/api/health"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "verify-medislot-health",
+			"type": "shell",
+			"command": "curl.exe",
+			"args": [
+				"-s",
+				"-o",
+				"NUL",
+				"-w",
+				"%{http_code}",
+				"http://localhost:5000/api/health"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "create-medislot-demo-data",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"server/.create-demo-data.mjs"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "verify-medislot-demo-data",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"server/.verify-demo-data.mjs"
+			],
+			"isBackground": false,
+			"problemMatcher": []
 		}
 	]
 }

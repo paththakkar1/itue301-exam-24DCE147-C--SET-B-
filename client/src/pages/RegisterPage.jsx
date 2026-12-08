@@ -41,9 +41,9 @@ export default function RegisterPage() {
               role: form.role,
             };
       const user = await register(payload);
-      if (user.role === 'doctor') navigate('/doctor-queue');
+      if (user.role === 'doctor') navigate('/doctor');
       else if (user.role === 'admin') navigate('/admin');
-      else navigate('/');
+      else navigate('/book');
     } catch (err) {
       setError(err.message);
     } finally {

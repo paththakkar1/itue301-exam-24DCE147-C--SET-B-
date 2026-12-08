@@ -21,6 +21,10 @@ app.use('/api/auth', authRoutes);
 app.use('/api/doctors', doctorRoutes);
 app.use('/api/appointments', appointmentRoutes);
 
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/doctors', doctorRoutes);
+app.use('/api/v1/appointments', appointmentRoutes);
+
 app.use((err, req, res, _next) => {
   console.error(err);
   const status = err.status || 500;

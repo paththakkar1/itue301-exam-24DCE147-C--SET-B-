@@ -1,49 +1,57 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-export default function Navbar() {
-  const { user, logout } = useAuth();
+export default function NavBar() {
+  const { user, token, role, logout } = useAuth();
   const navigate = useNavigate();
 
   function handleLogout() {
     logout();
-    navigate('/login');
+    navigate('/');
   }
 
   return (
     <header className="navbar">
       <div className="navbar-inner">
-        <NavLink to="/" className="brand">
+        <Link to="/" className="brand">
           <span>+ MediSlot</span>
-        </NavLink>
+        </Link>
 
         <nav className="nav-links">
-          <NavLink to="/" className="nav-link" end>
-            Doctors
-          </NavLink>
-
-          {user?.role === 'patient' && (
-            <NavLink to="/my-appointments" className="nav-link">
-              My Appointments
-            </NavLink>
-          )}
-
-          {user?.role === 'doctor' && (
-            <NavLink to="/doctor-queue" className="nav-link">
-              Visit Queue
-            </NavLink>
-          )}
-
-          {user?.role === 'admin' && (
-            <NavLink to="/admin" className="nav-link">
-              Admin Panel
-            </NavLink>
-          )}
-
-          {user ? (
+          {!token ? (
             <>
+              <Link to="/" className="nav-link">
+                Login
+              </Link>
+              <Link to="/register" className="btn btn-sm">
+                Register
+              </Link>
+            </>
+          ) : (
+            <>
+              {role !== 'doctor' && (
+                <Link to="/book" className="nav-link">
+                  Book Appointment
+                </Link>
+              )}
+              {role === 'patient' && (
+                <Link to="/my-appointments" className="nav-link">
+                  My Appointments
+                </Link>
+              )}
+              {role === 'doctor' && (
+                <Link to="/doctor" className="nav-link">
+                  Doctor Panel
+                </Link>
+              )}
+              {role === 'admin' && (
+                <Link to="/admin" className="nav-link">
+                  Admin Panel
+                </Link>
+              )}
+
               <span className="user-pill">
-                {user.name} ({user.role})
+                {user?.name} ({role})
               </span>
               <button
                 type="button"
@@ -52,15 +60,6 @@ export default function Navbar() {
               >
                 Logout
               </button>
-            </>
-          ) : (
-            <>
-              <NavLink to="/login" className="nav-link">
-                Login
-              </NavLink>
-              <NavLink to="/register" className="btn btn-sm">
-                Register
-              </NavLink>
             </>
           )}
         </nav>

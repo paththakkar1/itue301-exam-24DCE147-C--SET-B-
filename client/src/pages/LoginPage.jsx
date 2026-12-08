@@ -16,9 +16,9 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const user = await login(email, password);
-      if (user.role === 'doctor') navigate('/doctor-queue');
+      if (user.role === 'doctor') navigate('/doctor');
       else if (user.role === 'admin') navigate('/admin');
-      else navigate('/');
+      else navigate('/book');
     } catch (err) {
       setError(err.message);
     } finally {
