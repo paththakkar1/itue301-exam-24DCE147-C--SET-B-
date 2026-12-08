@@ -1,7 +1,12 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-export default function ProtectedRoute({ requiredRole, roles, children }) {
+export default function ProtectedRoute({
+  requiredRole,
+  roles,
+  redirectTo = '/',
+  children,
+}) {
   const { token, role, loading } = useAuth();
 
   if (loading) {
@@ -18,7 +23,7 @@ export default function ProtectedRoute({ requiredRole, roles, children }) {
 
   const allowedRoles = requiredRole ? [requiredRole] : roles;
   if (allowedRoles && role && !allowedRoles.includes(role)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={redirectTo} replace />;
   }
 
   return children;

@@ -166,9 +166,8 @@ router.get('/events', authenticate, authorize('admin'), (req, res) => {
   return res.json({ events: getRecentClinicEvents() });
 });
 
-router.patch('/:id/status', authenticate, async (req, res, next) => {
+async function handleStatusTransition(req, res, next, newStatus) {
   try {
-    const { status: newStatus } = req.body;
     if (!newStatus) {
       return res.status(400).json({ message: 'status is required' });
     }
@@ -218,6 +217,14 @@ router.patch('/:id/status', authenticate, async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
-});
+}
+
+router.patch('/:id/cancel', authenticate, (req, res, next) =>
+  handleStatusTransition(req, res, next, 'cancelled')
+);
+
+router.patch('/:id/status', authenticate, (req, res, next) =>
+  handleStatusTransition(req, res, next, req.body.status)
+);
 
 export default router;

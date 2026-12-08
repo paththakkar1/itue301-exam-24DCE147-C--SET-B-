@@ -18,7 +18,7 @@ export default function App() {
       <Suspense
         fallback={
           <div className="container">
-            <p className="muted">Loading page...</p>
+            <p className="muted">Loading doctor tools...</p>
           </div>
         }
       >
@@ -44,7 +44,7 @@ export default function App() {
           <Route
             path="/doctor"
             element={
-              <ProtectedRoute requiredRole="doctor">
+              <ProtectedRoute requiredRole="doctor" redirectTo="/my-appointments">
                 <DoctorPanel />
               </ProtectedRoute>
             }

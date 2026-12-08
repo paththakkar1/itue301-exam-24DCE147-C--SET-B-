@@ -40,3 +40,13 @@ Full-stack clinic appointment booking and visit-tracking platform built with **R
    ```
    - API: `http://localhost:5000`
    - Client: `http://localhost:5173`
+
+## Performance Evidence (Task 2 — Lazy Loading `DoctorPanel`)
+
+Run `npm --prefix client run build` before and after lazy loading `DoctorPanel` (`React.lazy` + `Suspense`) and record the measured bundle sizes below:
+
+| Build Mode | Main JS Bundle Size (kB) | Separate `DoctorPanel` Chunk |
+| --- | --- | --- |
+| Without lazy loading | _run `npm run build` to measure_ | No |
+| With `React.lazy` (`DoctorPanel`) | _run `npm run build` to measure_ | Yes (`DoctorPanel-*.js`) |
+
